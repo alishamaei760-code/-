@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>درخت حیات · עץ החיים</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0a0014;
+    color: #e8d5ff;
+    font-family: 'Vazirmatn', Tahoma, serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+    direction: rtl;
+  }
+  h1 { font-size: 1.4rem; letter-spacing: 1px; color: #c9a0ff; margin-bottom: 4px; text-align: center; }
+  .subtitle { font-size: 0.78rem; color: #7a5a9a; letter-spacing: 1px; margin-bottom: 14px; text-align: center; }
+  .game-container {
+    display: flex;
+    gap: 18px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
+    max-width: 920px;
+    flex-direction: row-reverse;
+  }
+  canvas { border: 1px solid #3a1a5a; border-radius: 12px; background: #070010; box-shadow: 0 0 40px #6a0aaa44; cursor: pointer; }
+  .side-panel { width: 260px; display: flex; flex-direction: column; gap: 12px; }
+  .box { background: #12002a; border: 1px solid #4a1a7a; border-radius: 10px; padding: 14px; direction: rtl; text-align: right; }
+  .box h2 { font-size: 0.95rem; color: #d4a0ff; margin-bottom: 8px; }
+  .hebrew { font-size: 1.5rem; color: #ffdd88; text-align: center; margin: 6px 0; direction: rtl; }
+  .box p { font-size: 0.8rem; color: #b090cc; line-height: 1.8; }
+  .attr { font-size: 0.73rem; color: #7a9aff; margin-top: 6px; }
+  .pq { font-size: 0.8rem; color: #e0c8ff; line-height: 1.7; margin-bottom: 10px; }
+  .po button {
+    display: block; width: 100%; margin-bottom: 6px;
+    background: #1a0035; border: 1px solid #5a2a8a; color: #c0a0e8;
+    font-size: 0.78rem; padding: 7px 10px; border-radius: 6px;
+    cursor: pointer; text-align: right; transition: all 0.2s;
+    font-family: 'Vazirmatn', Tahoma, serif; direction: rtl;
+  }
+  .po button:hover { background: #2a0055; border-color: #9a5aff; }
+  .po button.correct { background: #002a10; border-color: #00cc66; color: #88ffbb; }
+  .po button.wrong { background: #2a0010; border-color: #cc0044; color: #ff88aa; }
+  .msg { font-size: 0.78rem; color: #ffdd88; margin-top: 6px; min-height: 18px; text-align: center; }
+  .progress-bar-bg { background: #1a0035; border-radius: 4px; height: 8px; margin-top: 6px; overflow: hidden; }
+  .progress-bar-fill { height: 8px; border-radius: 4px; background: linear-gradient(270deg, #6a0aff, #ffaa00); transition: width 0.5s; }
+  .progress-text { font-size: 0.73rem; color: #7a5a9a; margin-top: 4px; }
+  .hint { font-size: 0.73rem; color: #7a6a8a; margin-top: 8px; line-height: 1.7; font-style: italic; }
+</style>
+</head>
+<body>
+<h1>✦ درخت حیات ✦</h1>
+<div class="subtitle">עץ החיים · سفر از ملکوت تا کِتِر</div>
+<div class="game-container">
+  <canvas id="c" width="340" height="530"></canvas>
+  <div class="side-panel">
+    <div class="box" id="infoBox">
+      <h2>یک سفیرا را انتخاب کنید</h2>
+      <p>روی هر کره‌ی درخشان در درخت حیات کلیک کنید تا سفر خود را از میان تجلیات الهی آغاز نمایید.</p>
+      <p class="attr" style="margin-top:10px;">درخت دارای ۱۰ سفیرا و ۲۲ مسیر ارتباطی است — نقشه‌ای از آفرینش.</p>
+    </div>
+    <div class="box" id="puzzleBox" style="display:none">
+      <h2>⬡ تأمل و اندیشه</h2>
+      <div class="pq" id="pq"></div>
+      <div class="po" id="po"></div>
+      <div class="msg" id="pm"></div>
+    </div>
+    <div class="box">
+      <h2>صعود</h2>
+      <div class="progress-bar-bg"><div class="progress-bar-fill" id="pFill" style="width:0%"></div></div>
+      <div class="progress-text" id="pText">۰ از ۱۰ سفیرا بیدار شده</div>
+      <div class="hint" id="hint">از ملکوت آغاز کنید — پادشاهی — ریشه‌ی هستی مادی.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+const toFarsiNum = n => n.toString().replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+
+const sefirot = [
+  { id:0, name:"کِتِر",    nameLatin:"Keter",    heb:"כֶּתֶר",    x:0.5,  y:0.05, color:"#ffffff",
+    desc:"تاج — اراده‌ی خالص الهی، نخستین و برترین تجلی، فراتر از هر درکی.",
+    attr:"عدد: ۱ · ستون: میانی" },
+  { id:1, name:"حَخما",    nameLatin:"Chokhmah", heb:"חָכְמָה",   x:0.82, y:0.15, color:"#aaddff",
+    desc:"حکمت — نخستین جرقه‌ی بینش الهی، نور ناب و تمایز‌نیافته، اصل پدری.",
+    attr:"عدد: ۲ · ستون: راست" },
+  { id:2, name:"بینا",     nameLatin:"Binah",    heb:"בִּינָה",   x:0.18, y:0.15, color:"#cc88ff",
+    desc:"فهم — مادر، خرد الهی که به حکمت شکل می‌بخشد.",
+    attr:"عدد: ۳ · ستون: چپ" },
+  { id:3, name:"حِسِد",    nameLatin:"Chesed",   heb:"חֶסֶד",    x:0.82, y:0.36, color:"#4488ff",
+    desc:"مهربانی — فیض الهی، رحمت، و شفقت بی‌کران که به بیرون جاری می‌شود.",
+    attr:"عدد: ۴ · ستون: راست" },
+  { id:4, name:"گِووُرا",  nameLatin:"Gevurah",  heb:"גְּבוּרָה", x:0.18, y:0.36, color:"#ff4455",
+    desc:"قدرت — داوری الهی، انضباط، و نیروی تمییز و تشخیص.",
+    attr:"عدد: ۵ · ستون: چپ" },
+  { id:5, name:"تیفِرِت",  nameLatin:"Tiferet",  heb:"תִּפְאֶרֶת",x:0.5,  y:0.47, color:"#ffdd44",
+    desc:"زیبایی — قلب درخت، هماهنگی و تعادل میان رحمت و داوری.",
+    attr:"عدد: ۶ · ستون: میانی" },
+  { id:6, name:"نِتزاح",   nameLatin:"Netzach",  heb:"נֶצַח",    x:0.82, y:0.61, color:"#44ff88",
+    desc:"پیروزی/ابدیت — قلمرو احساس، طبیعت، آرزو، و هنرهای آفریننده.",
+    attr:"عدد: ۷ · ستون: راست" },
+  { id:7, name:"هود",      nameLatin:"Hod",      heb:"הוֹד",     x:0.18, y:0.61, color:"#ff8844",
+    desc:"شکوه — خرد در جهان ماده، زبان، ارتباط، و جادو.",
+    attr:"عدد: ۸ · ستون: چپ" },
+  { id:8, name:"یِسود",    nameLatin:"Yesod",    heb:"יְסוֹד",   x:0.5,  y:0.74, color:"#aaaaff",
+    desc:"بنیاد — صفحه‌ی آستِرال، ناخودآگاه، مجرای تمام انرژی‌های عالی.",
+    attr:"عدد: ۹ · ستون: میانی" },
+  { id:9, name:"مَلکوت",   nameLatin:"Malkuth",  heb:"מַלְכוּת", x:0.5,  y:0.92, color:"#cc9944",
+    desc:"پادشاهی — جهان مادی، شِخینا، حضور مؤنث الهی در ماده.",
+    attr:"عدد: ۱۰ · عنصر: خاک · ستون: میانی" },
+];
+
+const edges = [
+  [0,1],[0,2],[1,2],[1,3],[1,5],[2,4],[2,5],[3,4],[3,5],[3,6],
+  [4,5],[4,7],[5,6],[5,7],[5,8],[6,7],[6,8],[6,9],[7,8],[7,9],[8,9]
+];
+
+const puzzles = [
+  { q:"کِتِر با کدام نام الهی مرتبط است؟",
+    opts:["اِهیِه (من هستم)","یهوه","آدونای","اِل شَدّای"], ans:0 },
+  { q:"حُکما نمایانگر نخستین جرقه‌ی چه چیزی است؟",
+    opts:["شکل","تاریکی","بینش الهی","داوری"], ans:2 },
+  { q:"بینا «مادر بزرگ» نامیده می‌شود. کدام ویژگی بیانگر اوست؟",
+    opts:["پدر","جنگجو","مادر","حکیم"], ans:2 },
+  { q:"ویژگی اصلی الهی حِسِد چیست؟",
+    opts:["شدت","مهربانی","پیروزی","زیبایی"], ans:1 },
+  { q:"گِووُرا (شدت) در درخت حیات با کدام سفیرا در تعادل است؟",
+    opts:["بینا","نِتزاح","حِسِد","کِتِر"], ans:2 },
+  { q:"تیفِرِت در قلب درخت، تجسم‌بخش کدام ارزش است؟",
+    opts:["تاریکی","هماهنگی و زیبایی","داوری","ماده"], ans:1 },
+  { q:"نِتزاح بر احساسات و کدام نیرو حکمرانی می‌کند؟",
+    opts:["گرانش","آرزو و هنر","منطق ناب","مرگ"], ans:1 },
+  { q:"هود با زبان و چه چیز دیگری مرتبط است؟",
+    opts:["قدرت جسمانی","ارتباط و جادو","اراده‌ی ناب","عشق"], ans:1 },
+  { q:"یِسود سفیروت عالی را از طریق چه چیزی به ملکوت متصل می‌کند؟",
+    opts:["اندیشه‌ی ناب","مجاری آستِرال و ناخودآگاه","داوری","سکوت کیهانی"], ans:1 },
+  { q:"مَلکوت، پادشاهی، تجلی کدام چیز است؟",
+    opts:["اندیشه‌ی انتزاعی","نور ناب","شِخینا در ماده","جنگ کیهانی"], ans:2 },
+];
+
+const hints = [
+  "از مَلکوت آغاز کنید — پادشاهی — ریشه‌ی هستی مادی.",
+  "یک نور افروخته شد. مسیر از میان یِسود بالا می‌رود.",
+  "دو سفیرا می‌درخشند. مثلث پایینی شکل می‌گیرد.",
+  "سه بیداری. به سوی تیفِرِت، قلب درخت، صعود کنید.",
+  "چهار نور می‌تابند. ستون میانی به لرزه درمی‌آید.",
+  "تیفِرِت طلایی در مرکز می‌درخشد. تعادل نزدیک است.",
+  "شش سفیرا روشن شدند. سه‌گانه‌ی اخلاقی آشکار می‌شود.",
+  "هفت نور. سه‌گانه‌ی عالی از بالا فرا می‌خواند.",
+  "هشت بیداری. تنها حُکما و کِتِر باقی مانده‌اند.",
+  "آخرین کره. تاج اِین سوف نزدیک می‌شود.",
+  "✦ همه‌ی سفیروت بیدار شدند. درخت در کمال می‌درخشد. اِین سوف از درون شما جاری است. ✦",
+];
+
+const ascended = new Set();
+let selected = null;
+let frame = 0;
+
+function sx(s) { return s.x * W; }
+function sy(s) { return s.y * H; }
+
+function drawGlow(x, y, r, color, alpha) {
+  const g = ctx.createRadialGradient(x,y,0,x,y,r*2.8);
+  g.addColorStop(0, color+'cc');
+  g.addColorStop(0.4, color+'44');
+  g.addColorStop(1, 'transparent');
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r*2.8, 0, Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+
+  ctx.save();
+  for (let i = 0; i < 90; i++) {
+    const px = (Math.sin(i*17.3+1)*0.5+0.5)*W;
+    const py = (Math.cos(i*11.7+2)*0.5+0.5)*H;
+    const br = 0.4 + 0.5*Math.sin(frame*0.035+i);
+    ctx.globalAlpha = br*0.35;
+    ctx.fillStyle = '#d0c0ff';
+    ctx.beginPath();
+    ctx.arc(px, py, 0.7, 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  for (const [a,b] of edges) {
+    const sa = sefirot[a], sb = sefirot[b];
+    const lit = ascended.has(a) && ascended.has(b);
+    ctx.save();
+    ctx.strokeStyle = lit ? '#7755ee' : '#2a1044';
+    ctx.lineWidth = lit ? 1.5 : 0.7;
+    ctx.globalAlpha = lit ? 0.85 : 0.35;
+    if (lit) { ctx.shadowColor='#8866ff'; ctx.shadowBlur=8; }
+    ctx.beginPath();
+    ctx.moveTo(sx(sa), sy(sa));
+    ctx.lineTo(sx(sb), sy(sb));
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  for (const s of sefirot) {
+    const x = sx(s), y = sy(s), r = 18;
+    const isSel = selected === s.id;
+    const isDone = ascended.has(s.id);
+    const pulse = 1 + 0.1 * Math.sin(frame*0.05 + s.id*1.2);
+
+    drawGlow(x, y, r, s.color, isDone ? 0.5 : isSel ? 0.45 : 0.18);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, r*pulse, 0, Math.PI*2);
+    const g = ctx.createRadialGradient(x-3,y-3,1,x,y,r);
+    g.addColorStop(0, s.color+(isDone?'cc':'55'));
+    g.addColorStop(1, '#0a001488');
+    ctx.fillStyle = g;
+    ctx.fill();
+    if (isDone) { ctx.strokeStyle=s.color; ctx.lineWidth=2.5; ctx.shadowColor=s.color; ctx.shadowBlur=14; }
+    else if (isSel) { ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.shadowColor='#fff'; ctx.shadowBlur=10; }
+    else { ctx.strokeStyle=s.color+'77'; ctx.lineWidth=1.2; }
+    ctx.stroke();
+    ctx.restore();
+
+    // Hebrew text inside sphere
+    ctx.save();
+    ctx.font = `bold 11px Georgia`;
+    ctx.fillStyle = isDone ? '#fff' : s.color+'cc';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = s.color;
+    ctx.shadowBlur = isDone ? 10 : 4;
+    ctx.fillText(s.heb, x, y);
+    ctx.restore();
+
+    // Farsi name below sphere
+    ctx.save();
+    ctx.font = '9px Tahoma';
+    ctx.fillStyle = isDone ? '#e8d5ff' : '#6a4a8a';
+    ctx.textAlign = 'center';
+    ctx.fillText(s.name, x, y+r+11);
+    ctx.restore();
+
+    if (isDone) {
+      ctx.save();
+      ctx.font = '10px sans-serif';
+      ctx.fillStyle = '#88ffcc';
+      ctx.textAlign = 'center';
+      ctx.fillText('✦', x+r, y-r+2);
+      ctx.restore();
+    }
+  }
+
+  frame++;
+  requestAnimationFrame(draw);
+}
+
+function hit(mx, my) {
+  for (const s of sefirot) {
+    const dx = mx-sx(s), dy = my-sy(s);
+    if (Math.sqrt(dx*dx+dy*dy) < 24) return s.id;
+  }
+  return null;
+}
+
+canvas.addEventListener('click', e => {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = W/rect.width, scaleY = H/rect.height;
+  const id = hit((e.clientX-rect.left)*scaleX, (e.clientY-rect.top)*scaleY);
+  if (id !== null) selectSefira(id);
+});
+
+function selectSefira(id) {
+  selected = id;
+  const s = sefirot[id];
+  document.getElementById('infoBox').innerHTML =
+    `<h2>${s.name} <span style="font-size:0.8rem;color:#7a9aff">(${s.nameLatin})</span></h2>
+     <div class="hebrew">${s.heb}</div>
+     <p>${s.desc}</p>
+     <p class="attr">${s.attr}</p>`;
+  if (!ascended.has(id)) showPuzzle(id);
+  else document.getElementById('puzzleBox').style.display = 'none';
+}
+
+function showPuzzle(id) {
+  const p = puzzles[id];
+  document.getElementById('puzzleBox').style.display = 'block';
+  document.getElementById('pq').textContent = p.q;
+  document.getElementById('pm').textContent = '';
+  const po = document.getElementById('po');
+  po.innerHTML = '';
+  p.opts.forEach((opt,i) => {
+    const btn = document.createElement('button');
+    btn.textContent = opt;
+    btn.onclick = () => answer(id, i, btn, po);
+    po.appendChild(btn);
+  });
+}
+
+function answer(id, chosen, btn, po) {
+  const p = puzzles[id];
+  po.querySelectorAll('button').forEach(b => b.onclick = null);
+  if (chosen === p.ans) {
+    btn.classList.add('correct');
+    document.getElementById('pm').textContent = '✦ درست است — سفیرا بیدار می‌شود!';
+    ascended.add(id);
+    updateProgress();
+    setTimeout(() => { document.getElementById('puzzleBox').style.display='none'; }, 1800);
+  } else {
+    btn.classList.add('wrong');
+    po.querySelectorAll('button')[p.ans].classList.add('correct');
+    document.getElementById('pm').textContent = '✧ درست نیست — دوباره بیندیشید.';
+    setTimeout(() => showPuzzle(id), 2200);
+  }
+}
+
+function updateProgress() {
+  const n = ascended.size;
+  document.getElementById('pFill').style.width = (n/10*100)+'%';
+  document.getElementById('pText').textContent = `${toFarsiNum(n)} از ۱۰ سفیرا بیدار شده`;
+  document.getElementById('hint').textContent = hints[Math.min(n,10)];
+}
+
+draw();
+</script>
+</body>
+</html>
